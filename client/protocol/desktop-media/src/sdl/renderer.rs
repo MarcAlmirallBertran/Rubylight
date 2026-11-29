@@ -280,6 +280,12 @@ unsafe fn hdr_output(window: *mut SDL_Window, props: SDL_PropertiesID, renderer:
         // offering HDR10 alone has no other, and tries it each time as before.
         let pq_failed_before = hdr_stream && !scrgb_first && offered.hdr10 && (!gamescope || offered.scrgb) && pq_failed();
         let plan = handheld::plan(gamescope, window_hdr, display_hdr, hdr_asked, hdr_stream && !scrgb_first && !pq_failed_before, offered);
+        // Straight to the display (KMS) only an HDR stream's renderer leaves SDR, as on video planes.
+        #[cfg(target_os = "linux")]
+        let plan = match crate::kms::active() {
+            true => handheld::kms_hdr_stream_only(plan, hdr_stream),
+            false => plan,
+        };
         // Straight to the display (KMS) the Vulkan driver presents HDR itself, and Mesa up to a
         // release with the fix crashes once an HDR swapchain is replaced: off there unless asked
         // for (`handheld::kms_gpu_hdr`), and HDR streams play on video planes with OpenGL.

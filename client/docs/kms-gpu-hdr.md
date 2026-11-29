@@ -36,7 +36,8 @@ swapchain. What that needs:
 3. **Nightjar's own HDR decision.** SDL's KMSDRM reports no HDR for any display or window, so
    Nightjar takes the display's HDR from the connector and EDID, as for video planes
    (`sdl::display_hdr_for`), and sets the window's HDR state for the PQ renderer itself, as under
-   gamescope.
+   gamescope. Only a renderer made for an HDR stream leaves SDR (`handheld::kms_hdr_stream_only`):
+   the launcher and SDR streams stay SDR whatever the swapchain offers, as on video planes.
 4. **SDR again after the stream.** Straight to the display the HDR swapchain is what keeps the
    display in HDR, so back in the launcher Nightjar makes the GPU renderer again for SDR once the
    stream has let go of the device (`handheld::sdr_after_hdr_stream`), or goes back to OpenGL at
@@ -70,7 +71,7 @@ has the fix, `handheld::KMS_HDR_FIXED_MESA` is None.
 ### What Nightjar does
 
 `handheld::kms_gpu_hdr` decides from the GPU renderer's Vulkan driverInfo, each time the renderer is
-made straight to the display:
+made for an HDR stream straight to the display:
 
 | Driver | GPU renderer HDR straight to the display |
 | --- | --- |

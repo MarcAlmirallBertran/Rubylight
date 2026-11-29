@@ -420,3 +420,19 @@ fn kms_hdr_renderer_goes_back_to_sdr_after_the_stream() {
     assert!(!sdr_after_hdr_stream(true, true, false, false));
     assert!(!sdr_after_hdr_stream(true, false, true, false));
 }
+
+#[test]
+fn kms_keeps_hdr_output_for_hdr_streams_only() {
+    let scrgb = Offered { scrgb: true, hdr10: true };
+    let launcher = plan(false, false, true, true, false, scrgb);
+    assert_eq!(launcher.decision, Ok(Output::Scrgb), "a desktop's launcher with HDR asked");
+    let launcher = kms_hdr_stream_only(launcher, false);
+    assert_eq!(launcher, Plan { decision: Err(SdrReason::KmsWithoutHdrStream), set_window_hdr: false, rebuild: false });
+    let stream = plan(false, false, true, true, true, scrgb);
+    assert_eq!(kms_hdr_stream_only(stream, true), stream, "an HDR stream keeps PQ");
+    let fallback = plan(false, false, true, true, false, scrgb);
+    assert_eq!(kms_hdr_stream_only(fallback, true), fallback, "an HDR stream after PQ failed keeps scRGB");
+    let sdr = plan(false, false, true, false, false, Offered { scrgb: false, hdr10: true });
+    assert_eq!(kms_hdr_stream_only(sdr, false), sdr, "an SDR plan keeps its reason");
+    assert!(pq_unused(false, Some(Err(SdrReason::KmsWithoutHdrStream)), true, false), "an HDR stream still makes the renderer again for PQ");
+}

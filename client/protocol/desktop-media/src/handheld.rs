@@ -177,6 +177,9 @@ pub enum SdrReason {
     /// Straight to the display (KMS), HDR on the GPU renderer is off for this Vulkan driver
     /// ([`kms_gpu_hdr`]); the Automatic or OpenGL renderer shows HDR on video planes.
     KmsHdrOff,
+    /// Straight to the display (KMS), the renderer is not made for an HDR stream: the display
+    /// leaves SDR for HDR streams only ([`kms_hdr_stream_only`]).
+    KmsWithoutHdrStream,
 }
 
 impl SdrReason {
@@ -189,6 +192,7 @@ impl SdrReason {
             Self::SwapchainRefused => "scRGB is offered but the swapchain did not take it",
             Self::PqWithoutHdrStream => "only HDR10 is offered, and PQ output is used for HDR streams only",
             Self::KmsHdrOff => "HDR straight to the display is off for this Vulkan driver; the Automatic or OpenGL renderer shows HDR on video planes",
+            Self::KmsWithoutHdrStream => "straight to the display, HDR output is used for HDR streams only, as on video planes",
         }
     }
 }
@@ -307,6 +311,19 @@ pub fn kms_gpu_hdr(driver_info: &str, env: Option<&OsStr>) -> Result<(), String>
     Err(format!(
         "Mesa {major}.{minor}.{patch} can crash when an HDR swapchain straight to the display is replaced (docs/kms-gpu-hdr.md); {KMS_GPU_HDR_ENVIRONMENT}=1 turns it on with a Mesa that has the fix"
     ))
+}
+
+/// Straight to the display (KMS) the GPU renderer's swapchain is what puts the display in HDR, so
+/// only a renderer made for an HDR stream (`hdr_stream`) keeps `plan`'s HDR output, as on video
+/// planes: the launcher and SDR streams stay SDR, whatever the swapchain offers and whether HDR
+/// was asked for before.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg(any(not(target_os = "macos"), test, feature = "test-support"))]
+pub fn kms_hdr_stream_only(plan: Plan, hdr_stream: bool) -> Plan {
+    match plan.decision {
+        Ok(_) if !hdr_stream => Plan { decision: Err(SdrReason::KmsWithoutHdrStream), set_window_hdr: false, rebuild: false },
+        _ => plan,
+    }
 }
 
 /// Set to 0, gamescope's HDR streams present as scRGB where it is offered, as before they took
