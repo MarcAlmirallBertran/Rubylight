@@ -781,7 +781,7 @@ mod overlay_rerun_tests;
 /// and the pointer SDL would show (`SDL_CursorVisible`) is drawn here instead, as an arrow.
 fn software_pointer(renderer: *mut SDL_Renderer) -> bool {
     // SAFETY: SDL's mouse state, on the main thread.
-    crate::kms::active() && crate::sdl::renderer_name(renderer) == "gpu" && unsafe { SDL_CursorVisible() }
+    crate::kms::sdl_cursor_hidden(&crate::sdl::renderer_name(renderer)) && unsafe { SDL_CursorVisible() }
 }
 
 /// An arrow at egui's pointer, over everything else, in points: white with a black outline.
