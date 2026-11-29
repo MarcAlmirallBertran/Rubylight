@@ -498,6 +498,17 @@ pub fn renderer_switch(choice: Renderer, now: RendererNow, need: Option<&'static
     (hdr && display_hdr && (!now.hdr_swapchain || now.pq_unused) && !now.made_for_hdr).then_some(RendererSwitch::ForHdr)
 }
 
+/// Whether a stream goes back from the GPU renderer to OpenGL for video planes. Straight to the
+/// display at Automatic (`kms_auto_planes`, from `kms::renderer_for`), the launcher draws on
+/// OpenGL so that streams go on video planes, which show HDR and 10-bit pictures; a stream that
+/// needed the GPU renderer (shader upscaling, PyroWave, 4:4:4) left it on GPU. A later stream
+/// that planes can show (`stream_on_planes`, as on OpenGL) goes back to OpenGL, once nothing
+/// uses the device (`busy`), rather than play without planes until Nightjar restarts.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn back_to_planes(kms_auto_planes: bool, gpu: bool, stream_on_planes: bool, busy: bool) -> bool {
+    kms_auto_planes && gpu && stream_on_planes && !busy
+}
+
 /// Whether HDR can reach a display, for the renderer switch: gamescope presents HDR whatever the
 /// displays report, as in [`plan`]; elsewhere a display has HDR on.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]

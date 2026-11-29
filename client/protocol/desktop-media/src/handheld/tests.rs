@@ -365,3 +365,14 @@ fn an_hdr_stream_without_hdr_output_plays_sdr_with_a_note_only_under_gamescope()
     assert_eq!(hdr_stream(false, false, true), HdrStream::Sdr);
     assert_eq!(hdr_stream(false, true, false), HdrStream::Sdr);
 }
+
+#[test]
+fn automatic_goes_back_to_video_planes_after_a_gpu_stream() {
+    // Straight to the display at Automatic, after a stream that needed the GPU renderer.
+    assert!(back_to_planes(true, true, true, false), "a stream planes can show goes back to OpenGL");
+    assert!(!back_to_planes(true, true, true, true), "not while the device is still in use");
+    assert!(!back_to_planes(true, true, false, false), "a stream that needs the GPU renderer stays on it");
+    assert!(!back_to_planes(true, false, true, false), "already on OpenGL");
+    // GPU chosen by hand, planes off, or not straight to the display: the renderer is kept.
+    assert!(!back_to_planes(false, true, true, false));
+}

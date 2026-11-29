@@ -206,6 +206,7 @@ impl App {
         #[cfg(target_os = "linux")]
         stream::wl_scanout::set_brightness(stream::wl_scanout::Brightness::of_setting(settings.hdr_desktop_brightness));
         self.apply_renderer_choice();
+        self.back_to_planes(settings);
         let gpu = sdl::renderer_name(self.renderer) == "gpu";
         let state = self.renderer_state.clone();
         // A GPU renderer that failed this run: the checks that refuse the stream say why.
@@ -246,6 +247,27 @@ impl App {
         if let Err(error) = self.rebuild_renderer(true, settings.hdr, display_hdr, vulkan_video, switch.reason()) {
             // A busy device refuses this stream only; the next one asks again.
             self.gpu_failure = Some(self.renderer_state.rebuild_refused(&error));
+        }
+    }
+
+    /// Straight to the display at Automatic, a stream that video planes can show goes back from
+    /// the GPU renderer an earlier stream needed to OpenGL, the renderer the launcher starts on
+    /// there (`handheld::back_to_planes`). A device still in use keeps the GPU renderer for this
+    /// stream, as before.
+    #[cfg(target_os = "linux")]
+    fn back_to_planes(&mut self, settings: &config::Settings) {
+        let kms_auto_planes = kms::active() && kms::renderer_for(self.renderer_state.choice, settings.video_planes) == Some(false);
+        if !kms_auto_planes || sdl::renderer_name(self.renderer) != "gpu" {
+            return;
+        }
+        let busy = self.streaming.is_some() || self.attempts.is_busy() || self.probe.is_some() || !self.ending_probes.is_empty()
+            || self.pending_replace.is_some() || self.teardowns_busy();
+        let on_planes = stream::kms_scanout::planned(settings, "opengl").is_ok();
+        if !handheld::back_to_planes(kms_auto_planes, true, on_planes, busy) {
+            return;
+        }
+        if let Err(error) = self.rebuild_renderer(false, false, false, self.renderer_state.vulkan_video, "video planes") {
+            eprintln!("nightjar: kms: staying on the GPU renderer for this stream: {}", error.text());
         }
     }
 
