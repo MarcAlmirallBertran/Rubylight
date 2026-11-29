@@ -576,6 +576,10 @@ impl Gui {
         if let Some(a11y) = &mut self.a11y {
             a11y.begin_pass(&self.ctx, &mut self.events, self.readable);
         }
+        let pointer = software_pointer(renderer);
+        if pointer {
+            self.sync_pointer(&scale);
+        }
         let mut input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(
                 Pos2::ZERO,
@@ -603,7 +607,6 @@ impl Gui {
         }
         self.prepare_glass();
         self.ran = Instant::now();
-        let pointer = software_pointer(renderer);
         let mut ui = ui;
         let output = self.ctx.run_ui(input, |root| {
             ui(root);
@@ -613,6 +616,28 @@ impl Gui {
         });
         self.note_repaint(&output);
         output
+    }
+
+    /// Moves egui's pointer to where SDL has the mouse now, for the pointer the GUI draws
+    /// (`software_pointer`): during a stream the mouse's motion goes to the PC, not to `handle`,
+    /// so a menu opened over the stream would otherwise draw the arrow where egui last saw it.
+    /// Without a mouse there is nothing to follow, and no arrow appears where none moved.
+    fn sync_pointer(&mut self, scale: &Scale) {
+        let (mut x, mut y) = (0.0f32, 0.0f32);
+        // SAFETY: SDL's mouse state, on the main thread.
+        unsafe {
+            if !SDL_HasMouse() {
+                return;
+            }
+            SDL_GetMouseState(&mut x, &mut y);
+        }
+        let zoom = self.ctx.zoom_factor();
+        let p = scale.point(x, y);
+        let live = Pos2::new(p.x / zoom, p.y / zoom);
+        let seen = self.ctx.input(|input| input.pointer.latest_pos());
+        if seen.is_none_or(|seen| seen.distance(live) > 0.5) {
+            self.events.push(Event::PointerMoved(live));
+        }
     }
 
     fn note_repaint(&mut self, output: &egui::FullOutput) {
@@ -774,7 +799,6 @@ mod tests;
 
 #[cfg(test)]
 mod overlay_rerun_tests;
-
 
 /// Whether the GUI draws the pointer itself: straight to the display (KMS) on the GPU renderer
 /// the Vulkan driver holds DRM master, so SDL cannot put its cursor on the display's cursor plane,
