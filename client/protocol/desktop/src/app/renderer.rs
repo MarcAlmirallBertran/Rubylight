@@ -252,8 +252,9 @@ impl App {
 
     /// Straight to the display at Automatic, a stream that video planes can show goes back from
     /// the GPU renderer an earlier stream needed to OpenGL, the renderer the launcher starts on
-    /// there (`handheld::back_to_planes`). A device still in use keeps the GPU renderer for this
-    /// stream, as before.
+    /// there (`handheld::back_to_planes`). A stream that would ask for the GPU renderer again on
+    /// OpenGL (Vulkan video, as `switch_for_stream` asks) stays on it, and so does a stream while
+    /// the device is still in use, as before.
     #[cfg(target_os = "linux")]
     fn back_to_planes(&mut self, settings: &config::Settings) {
         let kms_auto_planes = kms::active() && kms::renderer_for(self.renderer_state.choice, settings.video_planes) == Some(false);
@@ -262,7 +263,12 @@ impl App {
         }
         let busy = self.streaming.is_some() || self.attempts.is_busy() || self.probe.is_some() || !self.ending_probes.is_empty()
             || self.pending_replace.is_some() || self.teardowns_busy();
-        let on_planes = stream::kms_scanout::planned(settings, "opengl").is_ok();
+        let needs_vulkan_video = || {
+            let vulkan_choice = vulkan_video::Choice::from_environment();
+            let vulkan_video = vulkan_video_possible(settings.decoder != DecoderPreference::Software, vulkan_choice, vaapi_map_switched_on());
+            gpu_for_vulkan_video(vulkan_video, vulkan_choice)
+        };
+        let on_planes = stream::kms_scanout::planned(settings, "opengl").is_ok() && !needs_vulkan_video();
         if !handheld::back_to_planes(kms_auto_planes, true, on_planes, busy) {
             return;
         }
