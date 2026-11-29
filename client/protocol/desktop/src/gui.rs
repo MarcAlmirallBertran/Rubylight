@@ -778,10 +778,18 @@ mod overlay_rerun_tests;
 
 /// Whether the GUI draws the pointer itself: straight to the display (KMS) on the GPU renderer
 /// the Vulkan driver holds DRM master, so SDL cannot put its cursor on the display's cursor plane,
-/// and the pointer SDL would show (`SDL_CursorVisible`) is drawn here instead, as an arrow.
+/// and the pointer SDL would show is drawn here instead, as an arrow. SDL shows its cursor while
+/// `SDL_CursorVisible` and the window is not in relative mouse mode, which hides it without
+/// changing that flag (a stream's Captured mouse mode).
 fn software_pointer(renderer: *mut SDL_Renderer) -> bool {
-    // SAFETY: SDL's mouse state, on the main thread.
-    crate::kms::sdl_cursor_hidden(&crate::sdl::renderer_name(renderer)) && unsafe { SDL_CursorVisible() }
+    if !crate::kms::sdl_cursor_hidden(&crate::sdl::renderer_name(renderer)) {
+        return false;
+    }
+    // SAFETY: SDL's mouse state, on the main thread; a live renderer and its window.
+    unsafe {
+        let window = SDL_GetRenderWindow(renderer);
+        SDL_CursorVisible() && (window.is_null() || !SDL_GetWindowRelativeMouseMode(window))
+    }
 }
 
 /// An arrow at egui's pointer, over everything else, in points: white with a black outline.
