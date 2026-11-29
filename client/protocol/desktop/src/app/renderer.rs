@@ -266,7 +266,8 @@ impl App {
         if !handheld::back_to_planes(kms_auto_planes, true, on_planes, busy) {
             return;
         }
-        if let Err(error) = self.rebuild_renderer(false, false, false, self.renderer_state.vulkan_video, "video planes") {
+        // OpenGL has no Vulkan video: a later stream that needs it asks for the GPU renderer again.
+        if let Err(error) = self.rebuild_renderer(false, false, false, false, "video planes") {
             eprintln!("nightjar: kms: staying on the GPU renderer for this stream: {}", error.text());
         }
     }
